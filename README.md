@@ -60,6 +60,6 @@ Tie it to the register customer by customer before Stage 3 starts. List any diff
 ## Access rules (enforced in the database)
 - Each business sees only its own data.
 - Owner and munshi can add customers, items and opening balances.
-- Only the owner can edit or delete; every edit needs a reason; deletes are kept and marked, never erased.
+- Only the owner can edit or delete; deletes are kept and marked, never erased.
 - The munshi can flag a mistake for the owner.
 - Every add, edit and delete is written to a change log that nobody can edit, not even the database admin.

@@ -20,8 +20,9 @@ Pilot customer: Arslan Traders, Shop 111, New Sabzi Mandi-9, Pakpattan Road, Sah
 - Stage 2 (current): logins, customers, opening balances, items, opening-balance report, flags, change log.
 - Stage 3: lots, bills (lines tagged to source lot), payments, ledgers, 1-day-credit overdue list, WhatsApp statement + one owner voice note via Android share sheet.
 - Phase 2: supplier purchases, farmer settlements with per-item commission per piece, deductions (farmer or us), expenses, profit by lot.
-- Register-photo reading for opening balances is in Scope v1 (optional to manual entry) but not built yet: it needs a paid AI service; awaiting the owner's decision.
-- Out of scope unless approved: rate broadcasts, ordering, automatic WhatsApp API, subscriptions.
+- Opening balances are typed in (owner decided 5 Dec 2026; 50 to 100 customers). Register-photo reading dropped.
+- Owner edits and deletes need no reason; the change log records old and new values.
+- Out of scope unless approved: rate broadcasts, ordering, automatic WhatsApp API, register-photo reading, subscriptions.
 
 ## Testing
 - SQL: test access rules on a local Postgres with a mock `auth` schema before asking the owner to run a script.

@@ -221,7 +221,6 @@ function sheet() {
   const body = isOwner() && !e.deleted
     ? `<form id="entryForm"><label for="ea">${t('editAmount')}</label><input id="ea" name="amount" inputmode="decimal" value="${esc(e.amount)}">
       <label for="ed">${t('editDate')}</label><input id="ed" name="date" type="date" value="${esc(e.entry_date)}" max="${todayPK()}">
-      <label for="er">${t('reason')}</label><input id="er" name="reason" autocomplete="off">
       <div class="err" id="eerr"></div>
       <div class="btns"><button type="button" class="btn r" data-act="delentry">${t('del')}</button><button class="btn" ${S.busy ? 'disabled' : ''}>${t('saveChange')}</button></div></form>`
     : e.deleted ? `<p class="d">${t('deleted')}${e.note ? ': ' + esc(e.note) : ''}</p>`
@@ -294,20 +293,17 @@ async function saveItem(fd) {
 }
 async function saveEntry(fd) {
   const e = S.entries.find(x => x.id === S.sheet.entry);
-  const amount = num(fd.get('amount')), date = fd.get('date'), reason = String(fd.get('reason') || '').trim();
+  const amount = num(fd.get('amount')), date = fd.get('date');
   const msg = document.getElementById('eerr');
   if (!(amount >= 0)) { msg.textContent = t('errAmount'); return; }
   if (!date) { msg.textContent = t('errDate'); return; }
-  if (!reason) { msg.textContent = t('reasonNeeded'); return; }
-  const { error } = await sb.from('ledger_entries').update({ amount, entry_date: date, note: reason }).eq('id', e.id);
+  const { error } = await sb.from('ledger_entries').update({ amount, entry_date: date }).eq('id', e.id);
   if (error) { msg.textContent = errText(error); return; }
   await afterEntryChange(e.id);
 }
 async function deleteEntry() {
   const e = S.entries.find(x => x.id === S.sheet.entry);
-  const reason = String(document.getElementById('er')?.value || '').trim();
-  if (!reason) { document.getElementById('eerr').textContent = t('reasonNeeded'); return; }
-  const { error } = await sb.from('ledger_entries').update({ deleted: true, note: reason }).eq('id', e.id);
+  const { error } = await sb.from('ledger_entries').update({ deleted: true }).eq('id', e.id);
   if (error) { document.getElementById('eerr').textContent = errText(error); return; }
   await afterEntryChange(e.id);
 }
