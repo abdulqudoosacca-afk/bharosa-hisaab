@@ -14,6 +14,7 @@ Bills, payments, the overdue list and WhatsApp statements come in Stage 3.
 | `web/config.js` | Supabase project address and publishable key (fill in once). |
 | `supabase/001_schema.sql` | Database tables, access rules and change log. Run once. |
 | `supabase/002_setup_business.sql` | Adds Arslan Traders and links the logins. Run once, after creating the users. |
+| `supabase/003_grants.sql` | Table access for signed-in users. Already included in 001 for new setups. |
 | `.github/workflows/backup.yml` | Nightly database export, kept 30 days. |
 
 ## One-time setup (about 30 minutes)
@@ -21,6 +22,7 @@ Bills, payments, the overdue list and WhatsApp statements come in Stage 3.
 ### 1. Create the database tables
 Supabase → your project → **SQL Editor** → **New query** → paste all of `supabase/001_schema.sql` → **Run**.
 It should finish with "Success. No rows returned".
+If the database was set up before 6 Dec 2026, also run `supabase/003_grants.sql` once.
 
 ### 2. Stop strangers from signing up
 Supabase → **Authentication** → **Sign In / Providers** (or Settings) → turn **off** "Allow new users to sign up".

@@ -207,3 +207,9 @@ create policy audit_read on public.audit_log for select to authenticated using (
 
 -- Nothing for anonymous visitors
 revoke all on all tables in schema public from anon;
+
+-- Table access for signed-in users (newer Supabase projects do not grant it by default)
+grant usage on schema public to authenticated;
+grant select on public.businesses, public.members, public.audit_log, public.customer_balances to authenticated;
+grant select, insert, update on public.customers, public.items, public.ledger_entries, public.flags to authenticated;
+grant execute on function public.is_member(uuid), public.is_owner(uuid) to authenticated;
