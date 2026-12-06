@@ -37,6 +37,7 @@ jobs:
         env:
           DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
+          DB_URL="$(printf '%s' "$DB_URL" | tr -d '\r\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"   # drop stray line breaks or spaces from pasting
           if [ -z "$DB_URL" ]; then echo "Secret SUPABASE_DB_URL is not set yet - see README, step 6"; exit 1; fi
           /usr/lib/postgresql/17/bin/pg_dump "$DB_URL" --schema=public --no-owner --no-privileges -Fc -f "bharosa-$(date -u +%F).dump"
           ls -lh *.dump
