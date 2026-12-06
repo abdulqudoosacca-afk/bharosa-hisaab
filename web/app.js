@@ -215,7 +215,7 @@ function vCustomers() {
   <button class="btn full" style="margin-top:14px" data-act="newcust">${t('addCustomer')}</button>`;
 }
 const billLines = id => S.lines.filter(l => l.bill_id === id);
-const linesTxt = (lang, id) => billLines(id).map(l => { const L = lotById(l.lot_id); return `${nmL(lang, itemById(L?.item_id))}${l.qty ? ' ' + fmt(l.qty) + ' ' + tl(lang, l.unit) : ''}`; }).join('، ');
+const linesTxt = (lang, id) => billLines(id).map(l => { const L = lotById(l.lot_id); return `${nmL(lang, itemById(L?.item_id))}${l.qty ? ' ' + fmt(l.qty) + ' ' + tl(lang, l.unit) : ''}`; }).join(lang === 'ur' ? '، ' : ', ');
 function entryLabel(e) {
   if (e.kind === 'sale') return `${t('billNo', { n: e.bill_no })}: ${esc(linesTxt(S.lang, e.id))}`;
   if (e.kind === 'payment') return `${t('payment')} · ${t(e.method || 'cash')}`;
@@ -405,7 +405,7 @@ function waMessage(cid) {
     if (missing.length) { const { data } = await sb.from('lots').select('*').in('id', missing); S.lots.push(...(data || [])); }
     const billTxt = (bills || []).map(b => `• ${tl(lang, 'billNo', { n: b.bill_no })} · ${fdateL(lang, b.entry_date)}: ${linesTxt(lang, b.id)} = ${moneyL(lang, b.amount)}`).join('\n');
     return [tl(lang, 'msgHead', { name: nmL(lang, c) }),
-      tl(lang, 'msgBal', { biz: nmL(lang, S.biz), date: fdateL(lang, todayPK()), bal: moneyL(lang, c.balance) }),
+      tl(lang, 'msgBal', { biz: nmL(lang, S.biz), date: new Date(todayPK() + 'T00:00:00Z').toLocaleDateString(lang === 'ur' ? 'ur-PK' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }), bal: moneyL(lang, c.balance) }),
       Number(o.overdue) > 0 ? tl(lang, 'msgOd', { od: moneyL(lang, o.overdue) }) : '',
       billTxt ? tl(lang, 'msgBills') + '\n' + billTxt : '',
       tl(lang, 'msgEnd'), nmL(lang, S.biz)].filter(Boolean).join('\n');
