@@ -3,8 +3,8 @@
 Phone web app for fruit and vegetable arhtis: customer credit ledger in Urdu and English.
 First customer: Arslan Traders, Sahiwal.
 
-**Current stage: Stage 2: customers and opening balances.**
-Bills, payments, the overdue list and WhatsApp statements come in Stage 3.
+**Current stage: Stage 3: lots, bills, payments, overdue list, WhatsApp statements with voice note.**
+Supplier ledgers, farmer settlements and profit come in Phase 2.
 
 ## What is in this repository
 
@@ -15,6 +15,7 @@ Bills, payments, the overdue list and WhatsApp statements come in Stage 3.
 | `supabase/001_schema.sql` | Database tables, access rules and change log. Run once. |
 | `supabase/002_setup_business.sql` | Adds Arslan Traders and links the logins. Run once, after creating the users. |
 | `supabase/003_grants.sql` | Table access for signed-in users. Already included in 001 for new setups. |
+| `supabase/004_stage3.sql` | Stage 3: suppliers/farmers, lots, bills, payments, overdue, voice note storage. Run once after 001-003. |
 | `.github/workflows/backup.yml` | Nightly database export, kept 30 days. |
 
 ## One-time setup (about 30 minutes)

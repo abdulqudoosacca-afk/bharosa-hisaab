@@ -17,10 +17,12 @@ Pilot customer: Arslan Traders, Shop 111, New Sabzi Mandi-9, Pakpattan Road, Sah
 - Urdu (RTL, Noto Nastaliq Urdu) and English; strings live in `web/i18n.js` and both languages must have the same keys.
 
 ## Scope (from Scope v1)
-- Stage 2 (current): logins, customers, opening balances, items, opening-balance report, flags, change log.
-- Stage 3: lots, bills (lines tagged to source lot), payments, ledgers, 1-day-credit overdue list, WhatsApp statement + one owner voice note via Android share sheet.
+- Stage 2 (live 6 Dec 2026): logins, customers, opening balances, items, opening-balance report, flags, change log.
+- Stage 3 (built, awaiting owner test): lots, bills (lines tagged to source lot), payments, ledgers, 1-day-credit overdue list, WhatsApp statement + one owner voice note via Android share sheet.
 - Phase 2: supplier purchases, farmer settlements with per-item commission per piece, deductions (farmer or us), expenses, profit by lot.
 - Opening balances are typed in (owner decided 5 Dec 2026; 50 to 100 customers). Register-photo reading dropped.
+- Stage 3 decisions (6 Dec 2026): payment may be set against chosen bills, the rest clears oldest credit first; bill numbers automatic; only owner backdates bills/payments/lots; statement language per customer; overdue list largest first; munshi sees Home totals; unit chosen per bill line (item's unit prefilled). Supplier ledgers stay in Phase 2.
+- Bills and payment allocations are written only through create_bill / record_payment (security definer with membership check); owner corrects line amounts, total follows by trigger.
 - Owner edits and deletes need no reason; the change log records old and new values.
 - Out of scope unless approved: rate broadcasts, ordering, automatic WhatsApp API, register-photo reading, subscriptions.
 
