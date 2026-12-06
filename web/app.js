@@ -17,7 +17,7 @@ const S = {
   session: null, me: null, biz: null, notLinked: false,
   view: 'customers', stack: [],
   customers: [], items: [], members: [], cust: null, entries: [], flags: [], openFlags: [], log: [],
-  q: '', form: null, sheet: null, toast: '', busy: false, loading: false, loginErr: '', csv: ''
+  q: '', form: null, sheet: null, toast: '', busy: false, loading: false, loadErr: '', loginErr: '', csv: ''
 };
 
 // ---------- helpers ----------
@@ -61,10 +61,14 @@ async function loadMe() {
   const { data, error } = await sb.from('members')
     .select('business_id, role, display_name, businesses(name_en, name_ur, address_en, address_ur)')
     .eq('user_id', S.session.user.id);
-  if (error) { toast(errText(error)); return; }
+  if (error) { S.loadErr = [error.code, error.message, error.hint].filter(Boolean).join(' | '); return; }
+  S.loadErr = '';
   if (!data.length) { S.notLinked = true; S.me = null; return; }
   S.notLinked = false; S.me = data[0]; S.biz = data[0].businesses;
   await Promise.all([loadCustomers(), loadMembers(), loadItems(), isOwner() ? loadOpenFlags() : null]);
+}
+async function safeLoadMe() {
+  try { await loadMe(); } catch (e) { S.loadErr = String(e?.message || e); }
 }
 async function loadCustomers() {
   const { data, error } = await sb.from('customer_balances').select('*').eq('business_id', S.me.business_id).eq('active', true);
@@ -234,6 +238,7 @@ function render() {
   if (!configured) { app.innerHTML = `<div class="login"><h1>${t('app')}</h1><h2>${t('setupTitle')}</h2><p>${t('setupText')}</p></div>`; return; }
   if (!S.session) { app.innerHTML = vLogin(); return; }
   if (S.notLinked) { app.innerHTML = `<div class="login"><h1>${t('app')}</h1><p>${t('notLinked')}</p><button class="btn o" data-act="signout">${t('signOut')}</button></div>`; return; }
+  if (!S.me && S.loadErr) { app.innerHTML = `<div class="login"><h1>${t('app')}</h1><p>${t('loadFail')}</p><pre class="csv">${esc(S.loadErr)}</pre><div class="btns"><button class="btn" data-act="retry">${t('retry')}</button><button class="btn o" data-act="signout">${t('signOut')}</button></div></div>`; return; }
   if (!S.me) { app.innerHTML = `<p class="boot">${t('loading')}</p>`; return; }
   const v = S.view, deep = S.stack.length > 0;
   let title = v === 'cust' ? esc(nm(S.customers.find(x => x.customer_id === S.cust))) : v === 'customers' ? esc(nm(S.biz)) : t(TITLES[v]);
@@ -349,6 +354,7 @@ app.addEventListener('click', async ev => {
     case 'deactivate': { const { error } = await sb.from('customers').update({ active: false }).eq('id', S.form.id); if (error) return toast(errText(error)); await loadCustomers(); toast(t('saved')); return go('customers', { tab: true }); }
     case 'delentry': return deleteEntry();
     case 'csv': return copyCsv();
+    case 'retry': S.loadErr = ''; render(); await safeLoadMe(); return render();
     case 'signout': await sb.auth.signOut(); S.session = null; S.me = null; S.notLinked = false; S.view = 'customers'; S.stack = []; return render();
   }
 });
@@ -362,7 +368,7 @@ app.addEventListener('submit', async ev => {
       const { data, error } = await sb.auth.signInWithPassword({ email: S.loginEmail, password: pw });
       S.busy = false;
       if (error) { S.loginErr = t('badLogin'); return render(); }
-      S.session = data.session; render(); await loadMe(); return render();
+      S.session = data.session; render(); await safeLoadMe(); return render();
     }
     case 'custForm': return saveCustomer(fd);
     case 'openForm': return saveOpening(fd);
@@ -382,6 +388,6 @@ app.addEventListener('input', ev => {
   const { data } = await sb.auth.getSession();
   S.session = data.session;
   sb.auth.onAuthStateChange((_e, s) => { if (!s && S.session) { S.session = null; S.me = null; render(); } });
-  if (S.session) await loadMe();
+  if (S.session) await safeLoadMe();
   render();
 })();

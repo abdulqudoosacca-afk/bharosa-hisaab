@@ -22,7 +22,7 @@ export const T = {
     language: 'Language', flags: 'Flagged mistakes', noFlags: 'No open flags.', resolve: 'Mark done', log: 'Change log', noLog: 'No changes yet.',
     signedInAs: 'Signed in as {name} ({role})', by: 'by', added: 'added', changed: 'changed', removed: 'deleted',
     t_customers: 'Customer', t_items: 'Item', t_ledger_entries: 'Entry', t_flags: 'Flag', t_members: 'Login',
-    loading: 'Loading…', back: 'Back', today: 'Today', yesterday: 'Yesterday', inactive: 'Removed'
+    loading: 'Loading…', retry: 'Try again', loadFail: 'Could not load your business data. Send this message to Abdul Qudoos:', back: 'Back', today: 'Today', yesterday: 'Yesterday', inactive: 'Removed'
   },
   ur: {
     app: 'بھروسہ حساب', customers: 'گاہک', items: 'اجناس', report: 'رپورٹ', more: 'مزید',
@@ -47,6 +47,6 @@ export const T = {
     language: 'زبان', flags: 'غلطیوں کی نشاندہی', noFlags: 'کوئی کھلی نشاندہی نہیں۔', resolve: 'مکمل', log: 'تبدیلیوں کا ریکارڈ', noLog: 'ابھی کوئی تبدیلی نہیں۔',
     signedInAs: '{name} ({role}) کے طور پر لاگ ان', by: 'از', added: 'شامل کیا', changed: 'تبدیل کیا', removed: 'حذف کیا',
     t_customers: 'گاہک', t_items: 'جنس', t_ledger_entries: 'اندراج', t_flags: 'نشاندہی', t_members: 'لاگ ان',
-    loading: 'لوڈ ہو رہا ہے…', back: 'واپس', today: 'آج', yesterday: 'کل', inactive: 'ہٹایا گیا'
+    loading: 'لوڈ ہو رہا ہے…', retry: 'دوبارہ کوشش', loadFail: 'کاروبار کا ڈیٹا لوڈ نہیں ہوا۔ یہ پیغام عبدالقدوس کو بھیجیں:', back: 'واپس', today: 'آج', yesterday: 'کل', inactive: 'ہٹایا گیا'
   }
 };
