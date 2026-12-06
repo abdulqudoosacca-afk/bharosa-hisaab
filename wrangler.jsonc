@@ -1,0 +1,8 @@
+// Cloudflare deployment: publish only the app folder (web/), nothing else in the repository.
+{
+  "name": "bharosa-hisaab",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./web"
+  }
+}
