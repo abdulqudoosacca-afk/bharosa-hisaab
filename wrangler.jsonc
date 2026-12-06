@@ -2,6 +2,7 @@
 {
   "name": "bharosa-hisaab",
   "compatibility_date": "2026-11-01",
+  "workers_dev": true,
   "assets": {
     "directory": "./web"
   }
