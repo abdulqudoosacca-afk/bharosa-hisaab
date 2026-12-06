@@ -17,6 +17,22 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq postgresql-client-17
 
+      - name: Check the connection string (never prints the password)
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          python3 - <<'EOF'
+          import os, urllib.parse as u
+          raw = os.environ.get("DB_URL", "")
+          print("starts/ends with a space or line break:", raw != raw.strip())
+          print("contains quote marks:", any(c in raw for c in "\"'"))
+          print("contains [ or ]:", "[" in raw or "]" in raw)
+          p = u.urlsplit(raw.strip())
+          print("scheme:", p.scheme, "| user:", p.username, "| host:", p.hostname, "| port:", p.port, "| database:", p.path)
+          pw = u.unquote(p.password or "")
+          print("password length:", len(pw), "| letters and numbers only:", pw.isalnum())
+          EOF
+
       - name: Export the database
         env:
           DB_URL: ${{ secrets.SUPABASE_DB_URL }}
