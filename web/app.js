@@ -116,7 +116,39 @@ async function loadMe() {
   S.notLinked = false; S.me = data[0]; S.biz = data[0].businesses;
   await Promise.all([loadCustomers(), loadMembers(), loadItems(), loadSources(), loadLots(), loadVoice(), loadToday(), isOwner() ? loadOpenFlags() : null]);
 }
-async function safeLoadMe() { try { await loadMe(); } catch (e) { S.loadErr = String(e?.message || e); } }
+async function safeLoadMe() { try { await loadMe(); } catch (e) { S.loadErr = String(e?.message || e); } if (S.me) { await restoreDraft(); guard(); } }
+
+// ---------- keep half-filled forms safe (a phone call or the Back button can reload the page) ----------
+const FORM_VIEWS = ['custform', 'openingform', 'bill', 'pay', 'lotform', 'sourceform', 'itemform'];
+const draftKey = () => 'bh-draft-' + (S.session?.user?.id || '');
+const hasContent = f => !!f && (['customer', 'amount', 'name_en', 'name_ur', 'phone', 'opening', 'qty', 'source_id', 'item_id', 'city', 'cash']
+  .some(k => String(f[k] ?? '').trim() !== '') || (f.lines || []).some(l => l.lot_id || String(l.amount ?? '').trim() !== ''));
+function saveDraft() {
+  if (!S.me) return;
+  if (FORM_VIEWS.includes(S.view) && hasContent(S.form)) {
+    const { open, err, ...form } = S.form;
+    store.set(draftKey(), JSON.stringify({ at: Date.now(), view: S.view, form, cust: S.cust, stack: S.stack.map(x => ({ view: x.view, form: x.form ? { ...x.form, open: undefined, err: undefined } : null })) }));
+  } else { try { localStorage.removeItem(draftKey()); } catch { /* storage unavailable */ } }
+}
+async function restoreDraft() {
+  let d = null; try { d = JSON.parse(store.get(draftKey()) || 'null'); } catch { d = null; }
+  if (!d || !FORM_VIEWS.includes(d.view) || Date.now() - d.at > 24 * 3600e3) return;
+  S.view = d.view; S.form = { ...d.form, err: '' }; S.cust = d.cust; S.stack = d.stack || []; navDir = 'tab';
+  if (S.view === 'pay' && S.form.customer) { S.form.picks ||= {}; await loadPayCredits(); }
+  if (S.view === 'cust' && S.cust) await loadEntries(S.cust);
+  S.toast = t('draftRestored'); clearTimeout(toast.h); toast.h = setTimeout(() => { S.toast = ''; render(); }, 3000);
+}
+// The phone's Back button moves back inside the app instead of leaving it
+let exitArmed = false;
+function guard() { try { if (!history.state?.bh) history.pushState({ bh: 1 }, ''); } catch { /* history unavailable */ } }
+window.addEventListener('popstate', () => {
+  if (!S.me) return;
+  const again = () => { try { history.pushState({ bh: 1 }, ''); } catch { /* history unavailable */ } };
+  if (S.sheet) { closeSheet(); return again(); }
+  if (S.stack.length) { back(); return again(); }
+  if (S.view !== 'home') { go('home', { tab: true }); return again(); }
+  if (!exitArmed) { exitArmed = true; toast(t('backExit')); setTimeout(() => { exitArmed = false; again(); }, 2500); }
+});
 async function loadCustomers() {
   const [c, o] = await Promise.all([
     sb.from('customer_balances').select('*').eq('business_id', B()).eq('active', true),
@@ -509,6 +541,7 @@ function render() {
   ${sheet()}${S.toast ? `<div class="toast" role="status">${esc(S.toast)}</div>` : ''}`;
   billTotals();
   animate();
+  saveDraft();
 }
 
 // ---------- actions ----------
@@ -735,7 +768,7 @@ app.addEventListener('click', async ev => {
     case 'recstart': return recStart();
     case 'recstop': return recStop();
     case 'recsave': return recSave();
-    case 'signout': await sb.auth.signOut(); S.session = null; S.me = null; S.notLinked = false; S.view = 'home'; S.stack = []; return render();
+    case 'signout': try { localStorage.removeItem(draftKey()); } catch { /* storage unavailable */ } await sb.auth.signOut(); S.session = null; S.me = null; S.notLinked = false; S.view = 'home'; S.stack = []; return render();
   }
 });
 app.addEventListener('submit', async ev => {
@@ -765,6 +798,8 @@ app.addEventListener('submit', async ev => {
 });
 app.addEventListener('input', ev => {
   const el = ev.target, d = el.dataset;
+  if (S.form && el.name && el.closest('form') && el.type !== 'password' && el.type !== 'file') { S.form[el.name] = el.value; queueMicrotask(saveDraft); }
+  else if (S.form) queueMicrotask(saveDraft);
   if (el.id === 'q') { S.q = el.value; const l = document.getElementById('clist'); if (l) l.innerHTML = custRows(); return; }
   if (!S.form) return;
   if (d.li !== undefined && el.tagName === 'INPUT') { S.form.lines[+d.li][d.k] = el.value; return billTotals(); }
@@ -775,6 +810,8 @@ app.addEventListener('input', ev => {
 });
 app.addEventListener('change', async ev => {
   const el = ev.target, d = el.dataset;
+  if (S.form && el.name && el.closest('form') && el.tagName === 'SELECT') S.form[el.name] = el.value;
+  queueMicrotask(saveDraft);
   if (!S.form) return;
   if (d.li !== undefined && el.tagName === 'SELECT') {
     const L = S.form.lines[+d.li]; L[d.k] = el.value;
