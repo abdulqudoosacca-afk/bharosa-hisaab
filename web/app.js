@@ -63,7 +63,35 @@ const errText = e => {
   if (/row-level security|42501|permission|Not allowed/.test(m)) return t('errDenied');
   return t('errGeneric');
 };
-function toast(msg) { S.toast = msg; render(); clearTimeout(toast.h); toast.h = setTimeout(() => { S.toast = ''; render(); }, 2600); }
+// ---------- animations: screens slide, panels rise, saved tick, button press (CSS) ----------
+let navDir = 'tab', lastView = null, pendingAnim = null, lastSheet = null, animCls = '', animStart = 0;
+function tick() {
+  const el = document.createElement('div'); el.className = 'tick';
+  el.innerHTML = '<div><svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>';
+  document.body.appendChild(el); setTimeout(() => el.remove(), 1000);
+}
+function closeSheet() {
+  const sh = app.querySelector('.shade');
+  if (!sh) { S.sheet = null; return render(); }
+  sh.classList.remove('anim'); sh.classList.add('closing');
+  setTimeout(() => { S.sheet = null; render(); }, 180);
+}
+function animate() {
+  if (S.view !== lastView) { pendingAnim = lastView === null ? null : navDir; lastView = S.view; navDir = 'fwd'; }
+  const showingLoading = S.loading && !['custform', 'bill', 'pay', 'lotform'].includes(S.view);
+  const sc = app.querySelector('.scr');
+  if (sc && pendingAnim && !showingLoading) {
+    animCls = pendingAnim === 'back' ? 'in-back' : pendingAnim === 'tab' ? 'in-tab' : 'in-fwd'; animStart = performance.now(); pendingAnim = null;
+    sc.classList.add(animCls);
+  } else if (sc && animCls && !showingLoading && performance.now() - animStart < 260) {
+    // a refresh while the slide is still running: carry on from where it was instead of jumping
+    sc.style.animationDelay = -(performance.now() - animStart) + 'ms'; sc.classList.add(animCls);
+  }
+  const sk = S.sheet ? JSON.stringify([S.sheet.k, S.sheet.entry, S.sheet.c, S.sheet.lot]) : null, sh = app.querySelector('.shade');
+  if (sh && sk !== lastSheet) sh.classList.add('anim');
+  lastSheet = sk;
+}
+function toast(msg) { if (String(msg).startsWith(t('saved')) || msg === t('flagged')) tick(); S.toast = msg; render(); clearTimeout(toast.h); toast.h = setTimeout(() => { S.toast = ''; render(); }, 2600); }
 
 const I = {
   home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
@@ -144,6 +172,7 @@ async function refreshAll() { await Promise.all([loadCustomers(), loadToday(), l
 
 // ---------- navigation ----------
 async function go(view, opts = {}) {
+  navDir = opts.tab ? 'tab' : 'fwd';
   if (opts.tab) S.stack = []; else S.stack.push({ view: S.view, form: S.form });
   S.view = view; S.sheet = null; S.form = opts.form || null; S.csv = '';
   if (opts.cust) S.cust = opts.cust;
@@ -157,6 +186,7 @@ async function go(view, opts = {}) {
   S.loading = false; render();
 }
 function back() {
+  navDir = 'back';
   const p = S.stack.pop(); S.view = p?.view || 'home'; S.form = p?.form || null; S.sheet = null; render();
   if (S.view === 'cust') loadEntries(S.cust).then(render);
   if (['home', 'customers'].includes(S.view)) Promise.all([loadCustomers(), loadToday()]).then(render);
@@ -478,6 +508,7 @@ function render() {
   <nav class="nav">${tabs.map(([k, i, l]) => `<button data-tab="${k}" class="${k === 'bill' ? 'plus' : ''}" ${cur === k ? 'aria-current="page"' : ''}>${k === 'bill' ? `<span>${ic(i, 26)}</span>` : ic(i)}${t(l)}</button>`).join('')}</nav>
   ${sheet()}${S.toast ? `<div class="toast" role="status">${esc(S.toast)}</div>` : ''}`;
   billTotals();
+  animate();
 }
 
 // ---------- actions ----------
@@ -683,7 +714,7 @@ app.addEventListener('click', async ev => {
   if (d.resolve) { await sb.from('flags').update({ resolved_at: new Date().toISOString(), resolved_by: S.session.user.id }).eq('id', d.resolve); await loadOpenFlags(); toast(t('saved')); return; }
   switch (d.act) {
     case 'back': return back();
-    case 'close': S.sheet = null; return render();
+    case 'close': return closeSheet();
     case 'retry': S.loadErr = ''; render(); await safeLoadMe(); return render();
     case 'newcust': return go('custform', { form: { name_en: '', name_ur: '', phone: '', lang: 'ur', opening: '', date: todayPK() } });
     case 'editcust': { const c = cust(S.cust); return go('custform', { form: { id: c.customer_id, name_en: c.name_en || '', name_ur: c.name_ur || '', phone: c.phone || '', lang: c.lang || 'ur' } }); }

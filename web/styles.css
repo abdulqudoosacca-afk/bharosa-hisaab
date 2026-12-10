@@ -95,3 +95,29 @@ pre.csv{white-space:pre-wrap;font-size:12px;background:var(--card);padding:10px;
 @keyframes pulse{50%{transform:scale(.88);opacity:.7}}
 .nav{grid-template-columns:repeat(5,minmax(0,1fr))}
 .nav .plus span{width:46px;height:46px;border-radius:15px;background:var(--leaf);color:#fff;display:grid;place-items:center;margin-top:-16px}
+/* Animations (approved 10 Dec 2026): 1 screens slide, 2 panels rise, 4 saved tick, 6 button press */
+.scr.in-fwd{animation:inF .24s cubic-bezier(.2,.8,.2,1)}
+.scr.in-back{animation:inB .24s cubic-bezier(.2,.8,.2,1)}
+#app[dir=rtl] .scr.in-fwd{animation-name:inB}
+#app[dir=rtl] .scr.in-back{animation-name:inF}
+.scr.in-tab{animation:inT .2s ease-out}
+@keyframes inF{from{transform:translateX(34%);opacity:.2}}
+@keyframes inB{from{transform:translateX(-34%);opacity:.2}}
+@keyframes inT{from{opacity:0;transform:translateY(10px)}}
+#app{overflow-x:clip}
+.shade.anim{animation:shIn .22s ease-out}
+.shade.anim .sheet{animation:rise .28s cubic-bezier(.2,.8,.2,1)}
+.shade.closing{animation:shOut .18s ease-in forwards}
+.shade.closing .sheet{animation:sink .18s ease-in forwards}
+@keyframes shIn{from{background:#0000}}
+@keyframes shOut{to{background:#0000}}
+@keyframes rise{from{transform:translateY(100%)}}
+@keyframes sink{to{transform:translateY(100%)}}
+.tick{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:20}
+.tick div{width:118px;height:118px;border-radius:50%;background:var(--leaf);display:grid;place-items:center;box-shadow:0 14px 30px -10px #0009;animation:pop .95s cubic-bezier(.2,.9,.3,1.3) forwards}
+.tick path{stroke-dasharray:60;stroke-dashoffset:60;animation:draw .32s .14s ease-out forwards}
+@keyframes pop{0%{transform:scale(.4);opacity:0}25%{transform:scale(1.08);opacity:1}40%{transform:scale(1)}78%{opacity:1}100%{opacity:0;transform:scale(.94)}}
+@keyframes draw{to{stroke-dashoffset:0}}
+.btn,.wa,.ib,.nav button,.pills button,.row{transition:transform .1s ease,background-color .1s ease}
+.btn:active,.wa:active,.ib:active,.nav button:active,.pills button:active{transform:scale(.94)}
+.row:active{transform:scale(.985);background:var(--card)}
