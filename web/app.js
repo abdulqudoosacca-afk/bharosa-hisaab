@@ -20,6 +20,7 @@ const S = {
   session: null, me: null, biz: null, notLinked: false,
   view: 'home', stack: [],
   customers: [], overdue: {}, items: [], sources: [], lots: [], lotSales: {}, members: [], todayEntries: [], voice: null,
+  expCats: [], expenses: [], expToday: 0, expPeriod: 'today',
   cust: null, entries: [], lines: [], credits: [], flags: [], openFlags: [], log: [],
   q: '', form: null, sheet: null, toast: '', busy: false, loading: false, loadErr: '', loginErr: '', csv: '', loginEmail: ''
 };
@@ -52,6 +53,7 @@ const cust = id => S.customers.find(c => c.customer_id === id);
 const lotById = id => S.lots.find(l => l.id === id);
 const itemById = id => S.items.find(i => i.id === id);
 const srcById = id => S.sources.find(s => s.id === id);
+const catById = id => S.expCats.find(c => c.id === id);
 const lotLabel = l => !l ? '' : `${nm(itemById(l.item_id))} · ${nm(srcById(l.source_id))} · ${t('lotNo', { n: l.lot_no })} · ${fdate(l.arrived_on)}`;
 const waPhone = p => { const d = String(p || '').replace(/\D/g, ''); if (/^0\d{10}$/.test(d)) return '92' + d.slice(1); if (/^3\d{9}$/.test(d)) return '92' + d; return d; };
 const errText = e => {
@@ -114,14 +116,14 @@ async function loadMe() {
   S.loadErr = '';
   if (!data.length) { S.notLinked = true; S.me = null; return; }
   S.notLinked = false; S.me = data[0]; S.biz = data[0].businesses;
-  await Promise.all([loadCustomers(), loadMembers(), loadItems(), loadSources(), loadLots(), loadVoice(), loadToday(), isOwner() ? loadOpenFlags() : null]);
+  await Promise.all([loadCustomers(), loadMembers(), loadItems(), loadSources(), loadLots(), loadVoice(), loadExpCats(), loadToday(), isOwner() ? loadOpenFlags() : null]);
 }
 async function safeLoadMe() { try { await loadMe(); } catch (e) { S.loadErr = String(e?.message || e); } if (S.me) { await restoreDraft(); guard(); } }
 
 // ---------- keep half-filled forms safe (a phone call or the Back button can reload the page) ----------
-const FORM_VIEWS = ['custform', 'openingform', 'bill', 'pay', 'lotform', 'sourceform', 'itemform'];
+const FORM_VIEWS = ['custform', 'openingform', 'bill', 'pay', 'lotform', 'sourceform', 'itemform', 'expform', 'expcatform'];
 const draftKey = () => 'bh-draft-' + (S.session?.user?.id || '');
-const hasContent = f => !!f && (['customer', 'amount', 'name_en', 'name_ur', 'phone', 'opening', 'qty', 'source_id', 'item_id', 'city', 'cash']
+const hasContent = f => !!f && (['customer', 'amount', 'name_en', 'name_ur', 'phone', 'opening', 'qty', 'source_id', 'item_id', 'city', 'cash', 'category_id', 'note']
   .some(k => String(f[k] ?? '').trim() !== '') || (f.lines || []).some(l => l.lot_id || String(l.amount ?? '').trim() !== ''));
 function saveDraft() {
   if (!S.me) return;
@@ -175,6 +177,27 @@ async function loadVoice() { const { data } = await sb.from('voice_notes').selec
 async function loadToday() {
   const { data } = await sb.from('ledger_entries').select('kind, amount, cash_paid, customer_id').eq('business_id', B()).eq('entry_date', todayPK()).eq('deleted', false);
   S.todayEntries = data || [];
+  if (isOwner()) { const r = await sb.from('expenses').select('amount').eq('business_id', B()).eq('spent_on', todayPK()).eq('deleted', false); S.expToday = (r.data || []).reduce((a, e) => a + Number(e.amount), 0); }
+}
+// ---------- expenses: the munshi only enters; the owner sees, edits and reports ----------
+async function loadExpCats() {
+  const { data } = await sb.from('expense_categories').select('*').eq('business_id', B()).eq('active', true);
+  S.expCats = (data || []).sort((a, b) => a.sort - b.sort || nm(a).localeCompare(nm(b)));
+}
+function expRange() {
+  const t0 = todayPK(); if (S.expPeriod === 'today') return [t0, t0];
+  let [y, m] = t0.split('-').map(Number);
+  if (S.expPeriod === 'last') { m -= 1; if (!m) { m = 12; y -= 1; } }
+  const first = `${y}-${String(m).padStart(2, '0')}-01`;
+  return [first, S.expPeriod === 'month' ? t0 : new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10)];
+}
+async function loadExpenses() {
+  const [a, b] = expRange();
+  const { data, error } = await sb.from('expenses').select('*').eq('business_id', B()).eq('deleted', false).gte('spent_on', a).lte('spent_on', b).order('spent_on', { ascending: false }).order('created_at', { ascending: false });
+  if (error) return toast(errText(error));
+  S.expenses = data || [];
+  const missing = [...new Set(S.expenses.map(e => e.lot_id).filter(id => id && !lotById(id)))];
+  if (missing.length) { const r = await sb.from('lots').select('*').in('id', missing); S.lots.push(...(r.data || [])); }
 }
 async function loadEntries(cid) {
   const [e, f, c] = await Promise.all([
@@ -214,6 +237,8 @@ async function go(view, opts = {}) {
   if (view === 'log') await loadLog();
   if (['home', 'customers', 'report'].includes(view)) await Promise.all([loadCustomers(), loadToday()]);
   if (view === 'lots') await loadLots();
+  if (view === 'expenses') await Promise.all([loadExpCats(), loadExpenses()]);
+  if (view === 'expform' || view === 'expcatform') await loadExpCats();
   if (view === 'pay' && S.form?.customer) await loadPayCredits();
   S.loading = false; render();
 }
@@ -223,6 +248,7 @@ function back() {
   if (S.view === 'cust') loadEntries(S.cust).then(render);
   if (['home', 'customers'].includes(S.view)) Promise.all([loadCustomers(), loadToday()]).then(render);
   if (S.view === 'lots') loadLots().then(render);
+  if (S.view === 'expenses') Promise.all([loadExpenses(), loadToday()]).then(render);
 }
 
 // ---------- views ----------
@@ -257,10 +283,12 @@ function vHome() {
    <div class="meter"><i style="width:${pct}%"></i></div><div class="k">${t('collectedToday')}: ${money(got)}</div></div>
   ${isOwner() && S.openFlags.length ? `<button class="flagbar" data-go="flags">${ic('flag', 18)}<span>${t('flags')}: ${S.openFlags.length}</span></button>` : ''}
   <div class="g2"><div class="st"><div class="k">${t('salesToday')}</div><div class="v">${money(sales)}</div></div><div class="st"><div class="k">${t('cashToday')}</div><div class="v">${money(cashIn)}</div></div>
-  <div class="st"><div class="k">${t('creditToday')}</div><div class="v">${money(cred)}</div></div><div class="st"><div class="k">${t('outstanding')}</div><div class="v">${money(outst)}</div></div></div>
+  <div class="st"><div class="k">${t('creditToday')}</div><div class="v">${money(cred)}</div></div><div class="st"><div class="k">${t('outstanding')}</div><div class="v">${money(outst)}</div></div>
+  ${isOwner() ? `<div class="st" data-go="expenses" role="button" tabindex="0" style="cursor:pointer"><div class="k">${t('expToday')}</div><div class="v">${money(S.expToday)}</div></div>` : ''}</div>
   <h3>${t('odList')}</h3>
   ${od.length ? od.map(x => `<div class="row" data-cust="${esc(x.c.customer_id)}"><span class="m"><span class="n">${esc(nm(x.c))}</span><br><span class="d">${daysTxt(dayDiff(x.o.oldest_due))}</span></span><span class="amt red">${money(x.o.overdue)}</span><button class="wa" data-wa="${esc(x.c.customer_id)}" aria-label="${t('sendWA')}">${ic('wa', 20)}</button></div>`).join('') : `<div class="empty">${t('noOverdue')}</div>`}
-  <div class="btns"><button class="btn" data-act="newpay">${t('recvPay')}</button><button class="btn o" data-act="newlot">${t('newLot')}</button></div>`;
+  <div class="btns"><button class="btn" data-act="newpay">${t('recvPay')}</button><button class="btn o" data-act="newlot">${t('newLot')}</button></div>
+  <button class="btn o full" style="margin-top:10px" data-act="newexp">${t('addExpense')}</button>`;
 }
 function custRows() {
   const q = S.q.trim().toLowerCase();
@@ -424,6 +452,40 @@ function vReport() {
   <button class="btn o full" style="margin-top:14px" data-act="csv">${t('copyCsv')}</button>
   ${S.csv ? `<p class="d">${t('copyFail')}</p><pre class="csv">${esc(S.csv)}</pre>` : ''}`;
 }
+function vExpenses() {
+  const by = {}; for (const e of S.expenses) by[e.category_id] = (by[e.category_id] || 0) + Number(e.amount);
+  const total = S.expenses.reduce((a, e) => a + Number(e.amount), 0);
+  const onLots = S.expenses.filter(e => e.lot_id).reduce((a, e) => a + Number(e.amount), 0);
+  const cats = Object.keys(by).sort((a, b) => (catById(a)?.sort ?? 999) - (catById(b)?.sort ?? 999));
+  const per = [['today', t('today')], ['month', t('thisMonth')], ['last', t('lastMonth')]];
+  return `<div class="pills">${per.map(([k, l]) => `<button type="button" data-per="${k}" aria-pressed="${S.expPeriod === k}">${l}</button>`).join('')}</div>
+  <div class="sum" style="margin-top:12px"><div><div class="k">${t('total')}</div><div class="v">${money(total)}</div></div>${onLots ? `<div class="k">${t('onLots')}: ${money(onLots)}</div>` : ''}</div>
+  ${cats.length ? `<div class="scroll" style="margin-top:12px"><table class="tbl"><thead><tr><th>${t('category')}</th><th class="num">${t('amount')}</th></tr></thead>
+  <tbody>${cats.map(c => `<tr><td>${esc(nm(catById(c)) || '—')}</td><td class="num">${fmt(by[c])}</td></tr>`).join('')}</tbody>
+  <tfoot><tr><td>${t('total')}</td><td class="num">${fmt(total)}</td></tr></tfoot></table></div>
+  <h3>${t('entries')}</h3>${S.expenses.map(e => `<button class="row" data-exp="${esc(e.id)}"><span class="m"><span class="n">${esc(nm(catById(e.category_id)) || '—')}</span><br><span class="d">${fdate(e.spent_on)}${e.lot_id ? ' · ' + esc(lotLabel(lotById(e.lot_id))) : ''}${e.note ? ' · ' + esc(e.note) : ''} · ${esc(memberName(e.created_by))}</span></span><span class="amt">${money(e.amount)}</span></button>`).join('')}`
+  : `<div class="empty">${t('noExpenses')}</div>`}
+  <div class="btns"><button class="btn" data-act="newexp">${t('addExpense')}</button><button class="btn o" data-act="newexpcat">${t('addCategory')}</button></div>`;
+}
+function vExpForm() {
+  const f = S.form, c = catById(f.category_id);
+  return `<form id="expForm"><label for="xc">${t('category')}</label><select id="xc" name="category_id" data-xf="category_id"><option value="">${t('choose')}</option>${S.expCats.map(k => `<option value="${k.id}" ${f.category_id === k.id ? 'selected' : ''}>${esc(nm(k))}</option>`).join('')}</select>
+  ${isOwner() ? `<button type="button" class="linkbtn" data-act="newexpcat">${t('addCategory')}</button>` : ''}
+  <label for="xa">${t('amount')}</label><input id="xa" name="amount" inputmode="decimal" value="${esc(f.amount)}">
+  ${c?.allows_lot ? `<label for="xl">${t('chargeLot')}</label><select id="xl" name="lot_id"><option value="">${t('noLot')}</option>${lotOptions(f.lot_id)}</select>` : ''}
+  <label for="xn">${t('note')}</label><input id="xn" name="note" value="${esc(f.note)}" autocomplete="off">
+  ${isOwner() ? `<label for="xd">${t('date')}</label><input id="xd" name="date" type="date" value="${esc(f.date)}" max="${todayPK()}">` : ''}
+  <div class="err">${esc(f.err || '')}</div>
+  <div class="btns"><button type="button" class="btn o" data-act="back">${t('cancel')}</button><button class="btn" ${S.busy ? 'disabled' : ''}>${t('save')}</button></div>
+  ${f.id ? `<button type="button" class="btn r full" style="margin-top:10px" data-act="delexp">${t('delExp')}</button>` : ''}</form>`;
+}
+function vExpCatForm() {
+  const f = S.form;
+  return `<form id="expCatForm"><label for="kn">${t('nameEn')}</label><input id="kn" name="name_en" value="${esc(f.name_en)}" autocomplete="off">
+  <label for="ku">${t('nameUr')}</label><input id="ku" name="name_ur" dir="rtl" value="${esc(f.name_ur)}" autocomplete="off">
+  <div class="err">${esc(f.err || '')}</div>
+  <div class="btns"><button type="button" class="btn o" data-act="back">${t('cancel')}</button><button class="btn" ${S.busy ? 'disabled' : ''}>${t('save')}</button></div></form>`;
+}
 function vVoice() {
   const v = S.voice, r = S.rec || {};
   return `<p class="d">${t('voiceTxt')}</p>
@@ -438,6 +500,7 @@ function vMore() {
   return `<div class="card"><p>${t('signedInAs', { name: esc(S.me.display_name), role: t(S.me.role) })}</p><p>${esc(nm(S.biz))}</p></div>
   <label>${t('language')}</label><div class="pills">${langPills()}</div>
   <div style="margin-top:12px">${link('customers', t('customers'))}${link('items', t('items'))}${link('sources', t('sources'))}${link('voice', t('voice'))}${link('report', t('reportTitle'))}
+  ${isOwner() ? link('expenses', t('expenses')) : `<button class="row" data-act="newexp"><span class="m n">${t('addExpense')}</span></button>`}
   ${isOwner() ? link('flags', t('flags'), `<span class="chip ${S.openFlags.length ? 'y' : ''}">${S.openFlags.length}</span>`) + link('log', t('log')) : ''}</div>
   <button class="btn o full" style="margin-top:20px" data-act="signout">${t('signOut')}</button>`;
 }
@@ -514,12 +577,13 @@ function sheet() {
     const l = lotById(s.lot); if (!l) return '';
     h = `<h4>${esc(nm(itemById(l.item_id)))} · ${t('lotNo', { n: l.lot_no })}</h4><p class="d">${esc(nm(srcById(l.source_id)))} · ${fdate(l.arrived_on)}</p>
      <form id="lotEditForm"><label for="lq2">${t('qty')}</label><input id="lq2" name="qty" inputmode="decimal" value="${esc(l.qty ?? '')}">
+     ${s.exps == null ? `<p class="d">${t('loading')}</p>` : s.exps.length ? `<h3>${t('lotExpenses')}</h3>${s.exps.map(e => `<div class="log">${esc(nm(catById(e.category_id)))} · ${fdate(e.spent_on)}${e.note ? ' · ' + esc(e.note) : ''}<b style="float:inline-end">${money(e.amount)}</b></div>`).join('')}<div class="log"><b>${t('total')}</b><b style="float:inline-end">${money(s.exps.reduce((a, e) => a + Number(e.amount), 0))}</b></div>` : ''}
      <div class="err" id="eerr"></div><div class="btns"><button type="button" class="btn r" data-act="dellot">${t('delLot')}</button><button class="btn">${t('saveChange')}</button></div></form>`;
   }
   return `<div class="shade" data-act="close"><div class="sheet" role="dialog" aria-modal="true">${h}</div></div>`;
 }
 
-const TITLES = { home: 'home', customers: 'customers', items: 'items', report: 'report', more: 'moreMenu', flags: 'flags', log: 'log', custform: 'addCustomer', openingform: 'addOpening', itemform: 'addItem', bill: 'newBill', pay: 'recvPay', lots: 'lots', lotform: 'newLot', sources: 'sources', sourceform: 'addSource', voice: 'voice' };
+const TITLES = { home: 'home', customers: 'customers', items: 'items', report: 'report', more: 'moreMenu', flags: 'flags', log: 'log', custform: 'addCustomer', openingform: 'addOpening', itemform: 'addItem', bill: 'newBill', pay: 'recvPay', lots: 'lots', lotform: 'newLot', sources: 'sources', sourceform: 'addSource', voice: 'voice', expenses: 'expenses', expform: 'addExpense', expcatform: 'addCategory' };
 function render() {
   app.dir = S.lang === 'ur' ? 'rtl' : 'ltr'; app.lang = S.lang; document.documentElement.lang = S.lang;
   if (!configured) { app.innerHTML = `<div class="login"><h1>${t('app')}</h1><h2>${t('setupTitle')}</h2><p>${t('setupText')}</p></div>`; return; }
@@ -532,11 +596,12 @@ function render() {
   if (v === 'custform' && S.form?.id) title = t('editCustomer');
   if (v === 'itemform' && S.form?.id) title = t('editItem');
   if (v === 'sourceform' && S.form?.id) title = t('editSource');
-  const views = { home: vHome, customers: vCustomers, cust: vCust, custform: vCustForm, openingform: vOpeningForm, bill: vBill, pay: vPay, lots: vLots, lotform: vLotForm, sources: vSources, sourceform: vSourceForm, items: vItems, itemform: vItemForm, report: vReport, voice: vVoice, more: vMore, flags: vFlags, log: vLog };
+  if (v === 'expform' && S.form?.id) title = t('editExpense');
+  const views = { home: vHome, customers: vCustomers, cust: vCust, custform: vCustForm, openingform: vOpeningForm, bill: vBill, pay: vPay, lots: vLots, lotform: vLotForm, sources: vSources, sourceform: vSourceForm, items: vItems, itemform: vItemForm, report: vReport, voice: vVoice, expenses: vExpenses, expform: vExpForm, expcatform: vExpCatForm, more: vMore, flags: vFlags, log: vLog };
   const tabs = [['home', 'home', 'home'], ['customers', 'users', 'customers'], ['bill', 'plus', 'newBill'], ['lots', 'box', 'lots'], ['more', 'dots', 'moreMenu']];
   const cur = ['home', 'customers', 'bill', 'lots', 'more'].includes(v) ? v : '';
   app.innerHTML = `<header class="bar">${deep ? `<button class="ib" data-act="back" aria-label="${t('back')}"><span class="flip">${ic('back')}</span></button>` : ''}<h1>${title}</h1><span class="rc">${t(S.me.role)}</span></header>
-  <main class="scr">${S.loading && !['custform', 'bill', 'pay', 'lotform'].includes(v) ? `<div class="empty">${t('loading')}</div>` : views[v]()}</main>
+  <main class="scr">${S.loading && !['custform', 'bill', 'pay', 'lotform', 'expform'].includes(v) ? `<div class="empty">${t('loading')}</div>` : views[v]()}</main>
   <nav class="nav">${tabs.map(([k, i, l]) => `<button data-tab="${k}" class="${k === 'bill' ? 'plus' : ''}" ${cur === k ? 'aria-current="page"' : ''}>${k === 'bill' ? `<span>${ic(i, 26)}</span>` : ic(i)}${t(l)}</button>`).join('')}</nav>
   ${sheet()}${S.toast ? `<div class="toast" role="status">${esc(S.toast)}</div>` : ''}`;
   billTotals();
@@ -635,6 +700,38 @@ async function saveLot(fd) {
   if (error) { f.err = errText(error); return render(); }
   await loadLots(); toast(t('saved')); back();
 }
+const newExpForm = () => ({ category_id: '', amount: '', lot_id: '', note: '', date: todayPK() });
+async function saveExpense(fd) {
+  const f = S.form; Object.assign(f, Object.fromEntries(fd));
+  const c = catById(f.category_id), amt = num(f.amount);
+  if (!c) { f.err = t('errCat'); return render(); }
+  if (!(amt > 0)) { f.err = t('errAmt'); return render(); }
+  if (isOwner() && !f.date) { f.err = t('errDate'); return render(); }
+  const row = { category_id: c.id, amount: amt, lot_id: c.allows_lot && f.lot_id ? f.lot_id : null, note: String(f.note || '').trim() || null, ...(isOwner() ? { spent_on: f.date } : {}) };
+  S.busy = true; render();
+  // the munshi cannot read expenses, so nothing is read back after saving
+  const { error } = f.id ? await sb.from('expenses').update(row).eq('id', f.id) : await sb.from('expenses').insert({ ...row, business_id: B() });
+  S.busy = false;
+  if (error) { f.err = errText(error); return render(); }
+  toast(t('saved') + ' · ' + money(amt));
+  if (isOwner()) await Promise.all([loadToday(), S.stack.some(x => x.view === 'expenses') ? loadExpenses() : null]);
+  back();
+}
+async function deleteExpense() {
+  const { error } = await sb.from('expenses').update({ deleted: true }).eq('id', S.form.id);
+  if (error) { S.form.err = errText(error); return render(); }
+  await Promise.all([loadToday(), loadExpenses()]); toast(t('saved')); back();
+}
+async function saveExpCat(fd) {
+  const f = S.form; Object.assign(f, Object.fromEntries(fd));
+  const row = { business_id: B(), name_en: f.name_en.trim() || null, name_ur: f.name_ur.trim() || null };
+  if (!row.name_en && !row.name_ur) { f.err = t('errName'); return render(); }
+  S.busy = true; render();
+  const { error } = await sb.from('expense_categories').insert(row);
+  S.busy = false;
+  if (error) { f.err = errText(error); return render(); }
+  await loadExpCats(); toast(t('saved')); back();
+}
 async function afterEntryChange(entryId) {
   for (const f of S.flags.filter(x => x.entry_id === entryId)) await sb.from('flags').update({ resolved_at: new Date().toISOString(), resolved_by: S.session.user.id }).eq('id', f.id);
   S.sheet = null; await Promise.all([refreshAll(), loadEntries(S.cust), isOwner() ? loadOpenFlags() : null]); toast(t('saved'));
@@ -730,17 +827,24 @@ async function showVoice() { const f = await voiceFile(); S.voiceUrl = f ? URL.c
 
 // ---------- events ----------
 app.addEventListener('click', async ev => {
-  const el = ev.target.closest('[data-act],[data-tab],[data-cust],[data-entry],[data-item],[data-source],[data-lot],[data-go],[data-lang],[data-resolve],[data-open],[data-wa],[data-m]'); if (!el) return;
+  const el = ev.target.closest('[data-act],[data-tab],[data-cust],[data-entry],[data-item],[data-source],[data-lot],[data-go],[data-lang],[data-resolve],[data-open],[data-wa],[data-m],[data-per],[data-exp]'); if (!el) return;
   const d = el.dataset;
   if (d.act === 'close' && ev.target !== el) return;
   if (d.wa) { ev.stopPropagation(); return openWA(d.wa); }
   if (d.lang) { S.lang = d.lang; store.set('bh-lang', d.lang); return render(); }
   if (d.m) { S.form.method = d.m; return render(); }
+  if (d.per) { S.expPeriod = d.per; render(); await loadExpenses(); return render(); }
+  if (d.exp) { const e = S.expenses.find(x => x.id === d.exp); if (!e) return; return go('expform', { form: { id: e.id, category_id: e.category_id, amount: String(Number(e.amount)), lot_id: e.lot_id || '', note: e.note || '', date: e.spent_on } }); }
   if (d.tab) { if (d.tab === 'bill') return go('bill', { tab: true, form: newBillForm('') }); return go(d.tab, { tab: true }); }
   if (d.cust) return go('cust', { cust: d.cust });
   if (d.open) { S.stack = [{ view: 'home' }]; S.view = 'cust'; S.cust = d.open; await loadEntries(d.open); return render(); }
   if (d.entry) { S.sheet = { k: 'entry', entry: d.entry }; return render(); }
-  if (d.lot) { if (!isOwner()) return; S.sheet = { k: 'lot', lot: d.lot }; return render(); }
+  if (d.lot) {
+    if (!isOwner()) return; S.sheet = { k: 'lot', lot: d.lot, exps: null }; render();
+    const { data } = await sb.from('expenses').select('*').eq('lot_id', d.lot).eq('deleted', false).order('spent_on');
+    if (S.sheet?.k === 'lot' && S.sheet.lot === d.lot) { S.sheet.exps = data || []; render(); }
+    return;
+  }
   if (d.item) { if (!isOwner()) return; const i = itemById(d.item); return go('itemform', { form: { id: i.id, name_en: i.name_en || '', name_ur: i.name_ur || '', unit: i.unit } }); }
   if (d.source) { if (!isOwner()) return; const s = srcById(d.source); return go('sourceform', { form: { id: s.id, name_en: s.name_en || '', name_ur: s.name_ur || '', kind: s.kind, city: s.city || '', phone: s.phone || '' } }); }
   if (d.go) { if (d.go === 'voice') { await go('voice'); return showVoice(); } return go(d.go); }
@@ -757,6 +861,9 @@ app.addEventListener('click', async ev => {
     case 'newlot': return go('lotform', { form: { source_id: '', item_id: '', qty: '', unit: 'peti', date: todayPK() } });
     case 'newbill': return go('bill', { form: newBillForm(d.c || '') });
     case 'newpay': return go('pay', { form: newPayForm(d.c || '') });
+    case 'newexp': return go('expform', { form: newExpForm() });
+    case 'newexpcat': return go('expcatform', { form: { name_en: '', name_ur: '' } });
+    case 'delexp': return deleteExpense();
     case 'addline': S.form.lines.push({ lot_id: '', qty: '', unit: 'peti', amount: '' }); return render();
     case 'deactivate': { const { error } = await sb.from('customers').update({ active: false }).eq('id', S.form.id); if (error) return toast(errText(error)); await loadCustomers(); toast(t('saved')); return go('customers', { tab: true }); }
     case 'delentry': return deleteEntry();
@@ -794,6 +901,8 @@ app.addEventListener('submit', async ev => {
     case 'billEditForm': return saveBillEdit(fd);
     case 'lotEditForm': return saveLotEdit(fd);
     case 'flagForm': return flagEntry(fd);
+    case 'expForm': return saveExpense(fd);
+    case 'expCatForm': return saveExpCat(fd);
   }
 });
 app.addEventListener('input', ev => {
@@ -813,6 +922,7 @@ app.addEventListener('change', async ev => {
   if (S.form && el.name && el.closest('form') && el.tagName === 'SELECT') S.form[el.name] = el.value;
   queueMicrotask(saveDraft);
   if (!S.form) return;
+  if (d.xf === 'category_id') { S.form.category_id = el.value; if (!catById(el.value)?.allows_lot) S.form.lot_id = ''; S.form.err = ''; return render(); }
   if (d.li !== undefined && el.tagName === 'SELECT') {
     const L = S.form.lines[+d.li]; L[d.k] = el.value;
     if (d.k === 'lot_id') { const lot = lotById(el.value); if (lot) L.unit = lot.unit; }

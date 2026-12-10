@@ -19,7 +19,8 @@ Pilot customer: Arslan Traders, Shop 111, New Sabzi Mandi-9, Pakpattan Road, Sah
 ## Scope (from Scope v1)
 - Stage 2 (live 6 Dec 2026): logins, customers, opening balances, items, opening-balance report, flags, change log.
 - Stage 3 (built, awaiting owner test): lots, bills (lines tagged to source lot), payments, ledgers, 1-day-credit overdue list, WhatsApp statement + one owner voice note via Android share sheet.
-- Phase 2: supplier purchases, farmer settlements with per-item commission per piece, deductions (farmer or us), expenses, profit by lot.
+- Expenses (agreed 10 Dec 2026, built before the supplier ledger): always cash; categories Salaries, Electricity, Market fee, Labour, Staff food/tea, Supplier/farmer food, Transportation (freight to bring vegetables), Rent, Other; owner adds categories. Munshi only enters (not Salaries) and sees no expense, not even on Home; owner sees report (today / this month / last month), Home tile, edits, deletes, backdates. Transportation and Supplier/farmer food may be charged to a lot.
+- Phase 2: supplier purchases, farmer settlements with per-item commission per piece, deductions (farmer or us), profit by lot.
 - Opening balances are typed in (owner decided 5 Dec 2026; 50 to 100 customers). Register-photo reading dropped.
 - Stage 3 decisions (6 Dec 2026): payment may be set against chosen bills, the rest clears oldest credit first; bill numbers automatic; only owner backdates bills/payments/lots; statement language per customer; overdue list largest first; munshi sees Home totals; unit chosen per bill line (item's unit prefilled). Supplier ledgers stay in Phase 2.
 - Bills and payment allocations are written only through create_bill / record_payment (security definer with membership check); owner corrects line amounts, total follows by trigger.

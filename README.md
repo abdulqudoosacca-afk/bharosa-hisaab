@@ -16,6 +16,7 @@ Supplier ledgers, farmer settlements and profit come in Phase 2.
 | `supabase/002_setup_business.sql` | Adds Arslan Traders and links the logins. Run once, after creating the users. |
 | `supabase/003_grants.sql` | Table access for signed-in users. Already included in 001 for new setups. |
 | `supabase/004_stage3.sql` | Stage 3: suppliers/farmers, lots, bills, payments, overdue, voice note storage. Run once after 001-003. |
+| `supabase/005_expenses.sql` | Expenses: categories, cash expenses (munshi enters only, owner sees), optional charge to a lot. Run once after 004. |
 | `.github/workflows/backup.yml` | Nightly database export, kept 30 days. |
 
 ## One-time setup (about 30 minutes)

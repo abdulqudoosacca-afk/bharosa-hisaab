@@ -44,7 +44,12 @@ export const T = {
     recordedOn: 'Recorded {d}', lineTotals: 'Item amounts', moreMenu: 'More', delLot: 'Delete lot', english: 'English', urdu: 'Urdu',
     msgHead: 'Assalam o Alaikum {name},', msgBal: 'Your balance with {biz} on {date} is {bal}.', msgOd: 'Overdue (older than 1 day): {od}.',
     msgBills: 'Latest bills:', msgEnd: 'Please pay today. Thank you.', t_sources: 'Supplier/farmer', t_lots: 'Lot', t_bill_lines: 'Bill item',
-    t_payment_allocations: 'Payment set against bill', t_voice_notes: 'Voice note'
+    t_payment_allocations: 'Payment set against bill', t_voice_notes: 'Voice note',
+    expenses: 'Expenses', addExpense: 'Add expense', editExpense: 'Edit expense', category: 'Category', addCategory: 'Add category',
+    chargeLot: 'Charge to lot (optional)', noLot: 'Not charged to a lot', note: 'Note', expToday: "Today's expenses",
+    thisMonth: 'This month', lastMonth: 'Last month', onLots: 'Charged to lots', noExpenses: 'No expenses in this period.',
+    lotExpenses: 'Expenses charged to this lot', errCat: 'Choose a category.', delExp: 'Delete expense',
+    t_expenses: 'Expense', t_expense_categories: 'Expense category'
   },
   ur: {
     app: 'بھروسہ حساب', customers: 'گاہک', items: 'اجناس', report: 'رپورٹ', more: 'مزید',
@@ -91,6 +96,11 @@ export const T = {
     recordedOn: 'ریکارڈ {d}', lineTotals: 'اجناس کی رقم', moreMenu: 'مزید', delLot: 'لاٹ حذف کریں', english: 'انگریزی', urdu: 'اردو',
     msgHead: 'السلام علیکم {name}،', msgBal: '{date} تک {biz} کے ساتھ آپ کا بقایا {bal} ہے۔', msgOd: 'واجب الادا (1 دن سے پرانا): {od}۔',
     msgBills: 'آخری بل:', msgEnd: 'براہ کرم آج ادائیگی کر دیں۔ شکریہ۔', t_sources: 'سپلائر/کسان', t_lots: 'لاٹ', t_bill_lines: 'بل کی جنس',
-    t_payment_allocations: 'وصولی بل کے بدلے', t_voice_notes: 'وائس نوٹ'
+    t_payment_allocations: 'وصولی بل کے بدلے', t_voice_notes: 'وائس نوٹ',
+    expenses: 'اخراجات', addExpense: 'خرچہ درج کریں', editExpense: 'خرچہ تبدیل کریں', category: 'مد', addCategory: 'نئی مد',
+    chargeLot: 'لاٹ پر ڈالیں (اختیاری)', noLot: 'کسی لاٹ پر نہیں', note: 'تفصیل', expToday: 'آج کے اخراجات',
+    thisMonth: 'اس مہینے', lastMonth: 'پچھلے مہینے', onLots: 'لاٹوں پر ڈالا گیا', noExpenses: 'اس مدت میں کوئی خرچہ نہیں۔',
+    lotExpenses: 'اس لاٹ پر ڈالے گئے اخراجات', errCat: 'مد منتخب کریں۔', delExp: 'خرچہ حذف کریں',
+    t_expenses: 'خرچہ', t_expense_categories: 'خرچے کی مد'
   }
 };
